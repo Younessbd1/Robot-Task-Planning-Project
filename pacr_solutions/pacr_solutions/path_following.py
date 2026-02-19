@@ -1,0 +1,142 @@
+"""Noeud ROS de suivi de chemin pour le service get_cmd.
+
+Ce noeud implemente l'interface `pacr_interfaces/srv/GetCmd`.
+Il calcule une commande lineaire/angulaire pour suivre un chemin
+et utilise le laser frontal pour un evitement reactif simple.
+"""
+
+from __future__ import annotations
+
+import math
+from typing import List, Optional
+
+import rclpy
+from pacr_interfaces.msg import Velocity2D
+from pacr_interfaces.srv import GetCmd
+from rclpy.node import Node
+from sensor_msgs.msg import LaserScan
+
+from pacr_simulation.geometry2d import Point, Pose
+
+from pacr_solutions.controller import ObstacleInfo, PathFollowingController
+
+
+class PathFollowingNode(Node):
+    """Noeud principal qui expose le service get_cmd."""
+
+    def __init__(self):
+        super().__init__('path_following')
+
+        # Parametres du controle.
+        self.declare_parameter('v_max', 0.5)
+        self.declare_parameter('w_max', 1.0)
+        self.declare_parameter('lookahead_distance', 0.6)
+        self.declare_parameter('goal_tolerance', 0.15)
+        self.declare_parameter('angle_tolerance', 0.15)
+        self.declare_parameter('forward_angle_threshold', 0.5)
+        self.declare_parameter('kp_v', 0.8)
+        self.declare_parameter('kp_w', 1.8)
+        self.declare_parameter('obstacle_stop_distance', 0.45)
+        self.declare_parameter('obstacle_slow_distance', 0.9)
+        self.declare_parameter('obstacle_turn_gain', 1.5)
+        self.declare_parameter('scan_topic', '/controlled_robot/scan')
+
+        # On separe l'algorithme de controle dans une classe dediee pour
+        # isoler la logique metier ROS-independent et faciliter les tests.
+        self.controller = PathFollowingController(
+            v_max=float(self.get_parameter('v_max').value),
+            w_max=float(self.get_parameter('w_max').value),
+            lookahead_distance=float(self.get_parameter('lookahead_distance').value),
+            goal_tolerance=float(self.get_parameter('goal_tolerance').value),
+            angle_tolerance=float(self.get_parameter('angle_tolerance').value),
+            forward_angle_threshold=float(
+                self.get_parameter('forward_angle_threshold').value
+            ),
+            kp_v=float(self.get_parameter('kp_v').value),
+            kp_w=float(self.get_parameter('kp_w').value),
+            obstacle_stop_distance=float(
+                self.get_parameter('obstacle_stop_distance').value
+            ),
+            obstacle_slow_distance=float(
+                self.get_parameter('obstacle_slow_distance').value
+            ),
+            obstacle_turn_gain=float(self.get_parameter('obstacle_turn_gain').value),
+        )
+
+        self.last_scan: Optional[LaserScan] = None
+        scan_topic = str(self.get_parameter('scan_topic').value)
+        self.scan_sub = self.create_subscription(
+            LaserScan, scan_topic, self.scan_cb, 10
+        )
+        self.get_cmd_srv = self.create_service(GetCmd, 'get_cmd', self.get_cmd_cb)
+        self.get_logger().info('[PathFollowing] service get_cmd pret')
+
+    def scan_cb(self, msg: LaserScan) -> None:
+        """Met a jour le dernier scan laser disponible."""
+        self.last_scan = msg
+
+    def get_cmd_cb(
+        self, request: GetCmd.Request, response: GetCmd.Response
+    ) -> GetCmd.Response:
+        """Traite une requete GetCmd et remplit la reponse."""
+        pose = Pose.from_msg(request.pose)
+        goal = Pose.from_msg(request.goal)
+        path = [Point.from_msg(p) for p in request.path]
+        obstacle_info = self._extract_obstacles(self.last_scan)
+
+        finished, command = self.controller.compute_command(
+            pose=pose,
+            path=path,
+            goal=goal,
+            obstacle_info=obstacle_info,
+        )
+
+        response.finished = finished
+        response.command = command
+        return response
+
+    def _extract_obstacles(self, scan: Optional[LaserScan]) -> Optional[ObstacleInfo]:
+        """Extrait des distances minimales frontales/gauche/droite."""
+        if scan is None or not scan.ranges:
+            return None
+
+        finite_ranges = []
+        for i, r in enumerate(scan.ranges):
+            if not math.isfinite(r):
+                continue
+            if r < scan.range_min or r > scan.range_max:
+                continue
+            angle = scan.angle_min + i * scan.angle_increment
+            finite_ranges.append((angle, r))
+
+        if not finite_ranges:
+            return None
+
+        front = self._min_in_sector(finite_ranges, -0.35, 0.35)
+        left = self._min_in_sector(finite_ranges, 0.35, 1.57)
+        right = self._min_in_sector(finite_ranges, -1.57, -0.35)
+        return ObstacleInfo(front_min=front, left_min=left, right_min=right)
+
+    @staticmethod
+    def _min_in_sector(samples: List[tuple[float, float]], a_min: float, a_max: float) -> float:
+        values = [dist for angle, dist in samples if a_min <= angle <= a_max]
+        if not values:
+            return float('inf')
+        return min(values)
+
+
+def main(args=None):
+    """Point d'entree du noeud."""
+    rclpy.init(args=args)
+    node = PathFollowingNode()
+    try:
+        rclpy.spin(node)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        node.destroy_node()
+        rclpy.try_shutdown()
+
+
+if __name__ == '__main__':
+    main()

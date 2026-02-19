@@ -30,6 +30,7 @@ setup(
     entry_points={
         'console_scripts': [
             'path_planning = pacr_solutions.path_planning:main',
+            'path_following = pacr_solutions.path_following:main',
         ],
     },
 )
