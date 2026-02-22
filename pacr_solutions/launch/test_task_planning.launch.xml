@@ -1,0 +1,32 @@
+<launch>
+    <!-- Nous avons défini les arguments de lancement -->
+    <arg name="gazebo_gui" default="false" description="launch gazebo gui"/>
+    <arg name="rviz" default="true" description="launch rviz"/>
+    <arg name="control_frequency" default="10.0" description="control frequency"/>
+    <arg name="v_max" default="0.5" description="maximum linear velocity"/>
+    <arg name="w_max" default="1.0" description="maximum angular velocity"/>
+
+    <!-- On a lancé la simulation complète avec l'executive -->
+    <include file="$(find-pkg-share pacr_simulation)/launch/pacr_simulation_executive.launch.xml">
+        <arg name="gazebo_gui" value="$(var gazebo_gui)"/>
+        <arg name="rviz" value="$(var rviz)"/>
+        <arg name="control_frequency" value="$(var control_frequency)"/>
+        <arg name="v_max" value="$(var v_max)"/>
+        <arg name="w_max" value="$(var w_max)"/>
+    </include>
+
+    <!-- Nous avons lancé le service get_path (TP1) -->
+    <node pkg="pacr_solutions" exec="path_planning" output="screen"/>
+
+    <!-- Nous avons lancé le service get_cmd (TP2) -->
+    <node pkg="pacr_solutions" exec="path_following" output="screen">
+        <param name="v_max" value="$(var v_max)"/>
+        <param name="w_max" value="$(var w_max)"/>
+    </node>
+
+    <!-- Nous avons lancé le service get_action (TP3) -->
+    <executable
+        cmd="python3 -m pacr_solutions.task_planning --ros-args --log-level info"
+        output="screen"
+        shell="false"/>
+</launch>
