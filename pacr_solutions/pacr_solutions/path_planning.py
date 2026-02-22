@@ -18,7 +18,7 @@ from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from pacr_simulation.geometry2d import Point
 from pacr_simulation.map_utils import GridMap
 
-from pacr_solutions.planner import GridAStarPlanner
+from pacr_solutions.astar import GridAStarPlanner
 
 
 class PathPlanningNode(Node):
