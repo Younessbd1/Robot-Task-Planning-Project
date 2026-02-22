@@ -31,6 +31,8 @@ setup(
         'console_scripts': [
             'path_planning = pacr_solutions.path_planning:main',
             'path_following = pacr_solutions.path_following:main',
+            'task_planning = pacr_solutions.task_planning:main',
         ],
     },
 )
+
