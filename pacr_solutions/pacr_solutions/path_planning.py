@@ -18,7 +18,7 @@ from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from pacr_simulation.geometry2d import Point
 from pacr_simulation.map_utils import GridMap
 
-from pacr_solutions.astar import GridAStarPlanner
+from pacr_solutions.planner import PlannerProtocol, create_planner
 
 
 class PathPlanningNode(Node):
@@ -27,10 +27,18 @@ class PathPlanningNode(Node):
     def __init__(self):
         super().__init__('path_planning')
 
-        # Parametre simple pour regler le seuil de cellules considerees libres.
+        # Parametres communs et selection du planificateur.
         self.declare_parameter('free_threshold', 50)
-        free_threshold = int(self.get_parameter('free_threshold').value)
-        self.planner = GridAStarPlanner(free_threshold=free_threshold)
+        self.declare_parameter('planner_type', 'astar')
+        # Parametres RRT* (ignores si planner_type != rrt_star).
+        self.declare_parameter('rrt_step_size', 0.7)
+        self.declare_parameter('rrt_goal_tolerance', 0.6)
+        self.declare_parameter('rrt_max_iterations', 4000)
+        self.declare_parameter('rrt_neighbor_radius', 1.5)
+        self.declare_parameter('rrt_goal_sample_rate', 0.10)
+        self.declare_parameter('rrt_rng_seed', -1)
+
+        self.planner = self._create_planner()
 
         self.costmap: Optional[GridMap] = None
 
@@ -51,6 +59,36 @@ class PathPlanningNode(Node):
             GetPath, 'get_path', self.get_path_cb
         )
         self.get_logger().info('[PathPlanning] service get_path pret')
+
+    def _create_planner(self) -> PlannerProtocol:
+        """Instancie le planificateur selectionne via les parametres ROS."""
+        result = create_planner(
+            planner_type=str(self.get_parameter('planner_type').value),
+            free_threshold=int(self.get_parameter('free_threshold').value),
+            rrt_step_size=float(self.get_parameter('rrt_step_size').value),
+            rrt_goal_tolerance=float(
+                self.get_parameter('rrt_goal_tolerance').value
+            ),
+            rrt_max_iterations=int(
+                self.get_parameter('rrt_max_iterations').value
+            ),
+            rrt_neighbor_radius=float(
+                self.get_parameter('rrt_neighbor_radius').value
+            ),
+            rrt_goal_sample_rate=float(
+                self.get_parameter('rrt_goal_sample_rate').value
+            ),
+            rrt_rng_seed=int(self.get_parameter('rrt_rng_seed').value),
+        )
+
+        if result.fallback_from is not None:
+            self.get_logger().warning(
+                f"[PathPlanning] planner_type '{result.fallback_from}' inconnu, "
+                'fallback sur astar'
+            )
+
+        self.get_logger().info(f'[PathPlanning] planner={result.planner_name}')
+        return result.planner
 
     def costmap_cb(self, msg: OccupancyGrid) -> None:
         """Met a jour la costmap interne a partir du message ROS."""

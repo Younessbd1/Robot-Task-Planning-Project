@@ -5,6 +5,7 @@
     <arg name="control_frequency" default="10.0" description="control frequency"/>
     <arg name="v_max" default="0.5" description="maximum linear velocity"/>
     <arg name="w_max" default="1.0" description="maximum angular velocity"/>
+    <arg name="planner_type" default="astar" description="path planner: astar or rrt_star"/>
 
     <!-- simulation + rviz + noeud test client -->
     <include file="$(find-pkg-share pacr_simulation)/launch/test_goto.launch.xml">
@@ -16,7 +17,9 @@
     </include>
 
     <!-- service get_path (TP1) -->
-    <node pkg="pacr_solutions" exec="path_planning" output="screen"/>
+    <node pkg="pacr_solutions" exec="path_planning" output="screen">
+        <param name="planner_type" value="$(var planner_type)"/>
+    </node>
 
     <!-- service get_cmd (TP2) -->
     <node pkg="pacr_solutions" exec="path_following" output="screen">

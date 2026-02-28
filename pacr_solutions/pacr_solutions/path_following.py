@@ -39,6 +39,15 @@ class PathFollowingNode(Node):
         self.declare_parameter('obstacle_stop_distance', 0.45)
         self.declare_parameter('obstacle_slow_distance', 0.9)
         self.declare_parameter('obstacle_turn_gain', 1.5)
+        self.declare_parameter('obstacle_emergency_distance', 0.25)
+        self.declare_parameter('reverse_speed', 0.10)
+        self.declare_parameter('escape_turn_hold_steps', 8)
+        self.declare_parameter('escape_clearance_hysteresis', 0.06)
+        self.declare_parameter('escape_side_balance_tolerance', 0.12)
+        self.declare_parameter('max_linear_accel', 0.8)
+        self.declare_parameter('max_angular_accel', 2.5)
+        self.declare_parameter('control_frequency', 10.0)
+        self.declare_parameter('front_sector_half_angle', 0.25)
         self.declare_parameter('scan_topic', '/controlled_robot/scan')
 
         # On separe l'algorithme de controle dans une classe dediee pour
@@ -61,9 +70,29 @@ class PathFollowingNode(Node):
                 self.get_parameter('obstacle_slow_distance').value
             ),
             obstacle_turn_gain=float(self.get_parameter('obstacle_turn_gain').value),
+            control_dt=1.0
+            / max(1e-3, float(self.get_parameter('control_frequency').value)),
+            max_linear_accel=float(self.get_parameter('max_linear_accel').value),
+            max_angular_accel=float(self.get_parameter('max_angular_accel').value),
+            obstacle_emergency_distance=float(
+                self.get_parameter('obstacle_emergency_distance').value
+            ),
+            escape_turn_hold_steps=int(
+                self.get_parameter('escape_turn_hold_steps').value
+            ),
+            escape_clearance_hysteresis=float(
+                self.get_parameter('escape_clearance_hysteresis').value
+            ),
+            escape_side_balance_tolerance=float(
+                self.get_parameter('escape_side_balance_tolerance').value
+            ),
+            reverse_speed=float(self.get_parameter('reverse_speed').value),
         )
 
         self.last_scan: Optional[LaserScan] = None
+        self.front_sector_half_angle = float(
+            self.get_parameter('front_sector_half_angle').value
+        )
         scan_topic = str(self.get_parameter('scan_topic').value)
         self.scan_sub = self.create_subscription(
             LaserScan, scan_topic, self.scan_cb, 10
@@ -88,6 +117,7 @@ class PathFollowingNode(Node):
             pose=pose,
             path=path,
             goal=goal,
+            current_velocity=request.velocity,
             obstacle_info=obstacle_info,
         )
 
@@ -112,7 +142,8 @@ class PathFollowingNode(Node):
         if not finite_ranges:
             return None
 
-        front = self._min_in_sector(finite_ranges, -0.35, 0.35)
+        front_half = max(0.1, min(0.7, self.front_sector_half_angle))
+        front = self._min_in_sector(finite_ranges, -front_half, front_half)
         left = self._min_in_sector(finite_ranges, 0.35, 1.57)
         right = self._min_in_sector(finite_ranges, -1.57, -0.35)
         return ObstacleInfo(front_min=front, left_min=left, right_min=right)
