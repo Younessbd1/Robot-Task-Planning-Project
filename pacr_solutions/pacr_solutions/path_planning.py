@@ -84,7 +84,7 @@ class PathPlanningNode(Node):
         if result.fallback_from is not None:
             self.get_logger().warning(
                 f"[PathPlanning] planner_type '{result.fallback_from}' inconnu, "
-                'fallback sur astar'
+                'repli sur astar'
             )
 
         self.get_logger().info(f'[PathPlanning] planner={result.planner_name}')

@@ -129,7 +129,7 @@ class GridRRTStarPlanner:
         return min(range(len(nodes)), key=lambda idx: nodes[idx].point.dist(query))
 
     def _nearby_indices(self, nodes: List[_TreeNode], query: Point) -> List[int]:
-        # Rayon fixe simple et robuste pour ce contexte TP.
+        # Rayon fixe pour garder un comportement stable.
         return [
             idx
             for idx, node in enumerate(nodes)

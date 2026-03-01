@@ -1,8 +1,7 @@
-"""Implémentation A* pour la planification de chemin sur grille d'occupation.
+"""Planificateur A* sur grille d'occupation.
 
-Nous utilisons ce module pour séparer l'algorithme de planification de
-l'interface ROS2. Le nœud `path_planning` appelle simplement la classe
-`GridAStarPlanner` et récupère une liste de points 2D.
+Ce module contient la logique de recherche uniquement.
+L'interface ROS est exposee par `path_planning.py`.
 """
 
 from __future__ import annotations
@@ -28,12 +27,11 @@ class _Neighbor:
 
 
 class GridAStarPlanner:
-    """Planificateur global A* basé sur une costmap ROS2.
+    """Planificateur global A* sur grille.
 
-    Nous utilisons un graphe implicite sur grille:
-    - chaque cellule libre représente un état,
-    - les transitions se font vers les 8 voisins,
-    - le coût dépend de la direction (1.0 en axial, sqrt(2) en diagonal).
+    Graphe implicite 8-connexe:
+    - cout 1.0 en axial
+    - cout sqrt(2) en diagonal
     """
 
     def __init__(self, free_threshold: int = 50):
@@ -41,35 +39,25 @@ class GridAStarPlanner:
         self.free_threshold = free_threshold
 
     def plan(self, grid_map: GridMap, start: Point, goal: Point) -> List[Point]:
-        """Calcule un chemin entre `start` et `goal` ou renvoie une liste vide.
-
-        Nous utilisons la conversion monde->grille pour lancer A* sur des
-        cellules, puis nous reconvertissons la solution en points continus.
-        """
-        # Nous utilisons des indices de grille pour la recherche A*.
+        """Calcule un chemin entre `start` et `goal` ou renvoie une liste vide."""
         start_cell = self._world_to_cell(grid_map, start)
         goal_cell = self._world_to_cell(grid_map, goal)
 
-        # Nous utilisons une validation stricte des extrémités: si départ ou but
-        # est occupé, nous retournons immédiatement un chemin vide.
         if not self._is_free(grid_map, start_cell):
             return []
         if not self._is_free(grid_map, goal_cell):
             return []
 
-        # Nous utilisons A* pour construire la relation de parentage.
         came_from = self._a_star(grid_map, start_cell, goal_cell)
         if came_from is None:
             return []
 
-        # Nous utilisons ensuite un backtracking pour reconstruire le chemin.
         cells = self._reconstruct_path(came_from, start_cell, goal_cell)
         if not cells:
             return []
 
-        # Nous utilisons la conversion grille->monde pour renvoyer un chemin ROS.
         path = [self._cell_to_world(grid_map, cell) for cell in cells]
-        # Nous conservons exactement les extrémités demandées par GetPath.
+        # On conserve les extremites exactes de la requete.
         path[0] = Point(start.x, start.y)
         path[-1] = Point(goal.x, goal.y)
         return path
@@ -78,11 +66,8 @@ class GridAStarPlanner:
         self, grid_map: GridMap, start_cell: Cell, goal_cell: Cell
     ) -> Optional[Dict[Cell, Cell]]:
         """Exécute A* et renvoie la table `came_from` si un chemin existe."""
-        # Nous utilisons un tas binaire pour extraire la meilleure cellule ouverte.
         open_heap: List[Tuple[float, Cell]] = [(0.0, start_cell)]
-        # Nous utilisons `came_from` pour mémoriser le parent de chaque cellule.
         came_from: Dict[Cell, Cell] = {}
-        # Nous utilisons `g_score` pour conserver le coût réel le plus faible connu.
         g_score: Dict[Cell, float] = {start_cell: 0.0}
 
         while open_heap:
@@ -107,7 +92,6 @@ class GridAStarPlanner:
     def _neighbors(self, grid_map: GridMap, cell: Cell) -> List[_Neighbor]:
         """Retourne les voisins libres de `cell` avec leur coût de déplacement."""
         x, y = cell
-        # Nous utilisons une connectivité 8 pour autoriser les diagonales.
         candidates = [
             (x - 1, y, 1.0),
             (x + 1, y, 1.0),
@@ -125,8 +109,7 @@ class GridAStarPlanner:
             if not self._is_free(grid_map, neighbor_cell):
                 continue
 
-            # Nous utilisons une règle anti-corner-cutting pour éviter qu'une
-            # diagonale traverse un angle d'obstacle.
+            # Evite les diagonales qui coupent un coin d'obstacle.
             if nx != x and ny != y:
                 if not self._is_free(grid_map, (nx, y)):
                     continue

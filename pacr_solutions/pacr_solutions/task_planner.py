@@ -1,4 +1,4 @@
-"""Planification de taches TP3 via MDP et iteration sur la valeur."""
+"""Planification de taches via MDP et iteration sur la valeur."""
 
 from __future__ import annotations
 
@@ -9,10 +9,10 @@ from enum import IntEnum
 from pacr_interfaces.srv import GetAction
 
 
-EtatTP3 = tuple[int, int]
+TaskState = tuple[int, int]
 
 
-class ActionTP3(IntEnum):
+class TaskAction(IntEnum):
     """Actions possibles pour le service ``get_action``."""
 
     PICK = GetAction.Response.PICK
@@ -30,7 +30,7 @@ class ActionTP3(IntEnum):
 
 @dataclass(frozen=True)
 class ParametresDuree:
-    """Durees des actions TP3."""
+    """Durees des actions metier."""
 
     pick: float
     place: float
@@ -41,7 +41,7 @@ class ParametresDuree:
 
 
 class ModeleMDPTaskPlanning:
-    """Modele MDP du TP3 limite (sans extension concurrente)."""
+    """Modele MDP de planification de taches."""
 
     LOCATIONS: tuple[int, ...] = (
         GetAction.Request.R_START1,
@@ -61,16 +61,16 @@ class ModeleMDPTaskPlanning:
         GetAction.Request.O_CARRIED_TRANSFORMED,
     )
 
-    ACTIONS: tuple[ActionTP3, ...] = tuple(ActionTP3)
+    ACTIONS: tuple[TaskAction, ...] = tuple(TaskAction)
 
-    GOTO_ACTION_TO_LOCATION: dict[ActionTP3, int] = {
-        ActionTP3.GOTO_START1: GetAction.Request.R_START1,
-        ActionTP3.GOTO_START2: GetAction.Request.R_START2,
-        ActionTP3.GOTO_WORKSHOP1: GetAction.Request.R_WORKSHOP1,
-        ActionTP3.GOTO_WORKSHOP2: GetAction.Request.R_WORKSHOP2,
-        ActionTP3.GOTO_INTERMEDIARY1: GetAction.Request.R_INTERMEDIARY1,
-        ActionTP3.GOTO_INTERMEDIARY2: GetAction.Request.R_INTERMEDIARY2,
-        ActionTP3.GOTO_INTERMEDIARY3: GetAction.Request.R_INTERMEDIARY3,
+    GOTO_ACTION_TO_LOCATION: dict[TaskAction, int] = {
+        TaskAction.GOTO_START1: GetAction.Request.R_START1,
+        TaskAction.GOTO_START2: GetAction.Request.R_START2,
+        TaskAction.GOTO_WORKSHOP1: GetAction.Request.R_WORKSHOP1,
+        TaskAction.GOTO_WORKSHOP2: GetAction.Request.R_WORKSHOP2,
+        TaskAction.GOTO_INTERMEDIARY1: GetAction.Request.R_INTERMEDIARY1,
+        TaskAction.GOTO_INTERMEDIARY2: GetAction.Request.R_INTERMEDIARY2,
+        TaskAction.GOTO_INTERMEDIARY3: GetAction.Request.R_INTERMEDIARY3,
     }
 
     LOCATION_CENTROIDS: dict[int, tuple[float, float]] = {
@@ -115,32 +115,32 @@ class ModeleMDPTaskPlanning:
 
         self._adjacence = self._construire_graphe_goto()
 
-        self.etats: list[EtatTP3] = [
+        self.etats: list[TaskState] = [
             (location, objet)
             for location in self.LOCATIONS
             for objet in self.OBJECT_STATES
         ]
         self._etats_set = set(self.etats)
 
-    def etat_est_supporte(self, etat: EtatTP3) -> bool:
+    def etat_est_supporte(self, etat: TaskState) -> bool:
         """Indique si un etat appartient a l'espace d'etats MDP."""
         return etat in self._etats_set
 
-    def actions_disponibles(self, etat: EtatTP3) -> list[ActionTP3]:
+    def actions_disponibles(self, etat: TaskState) -> list[TaskAction]:
         """Retourne les actions valides dans un etat."""
         return [
             action for action in self.ACTIONS
             if self.est_action_valide(etat, action)
         ]
 
-    def est_action_valide(self, etat: EtatTP3, action: ActionTP3) -> bool:
+    def est_action_valide(self, etat: TaskState, action: TaskAction) -> bool:
         """Verifie les preconditions de l'action."""
         location, object_state = etat
 
-        if action == ActionTP3.WAIT:
+        if action == TaskAction.WAIT:
             return True
 
-        if action == ActionTP3.PICK:
+        if action == TaskAction.PICK:
             return (
                 (
                     location == GetAction.Request.R_START1
@@ -153,13 +153,13 @@ class ModeleMDPTaskPlanning:
                 )
             )
 
-        if action == ActionTP3.TRANSFORM:
+        if action == TaskAction.TRANSFORM:
             return (
                 object_state == GetAction.Request.O_CARRIED_UNTRANSFORMED
                 and location in self._workshops
             )
 
-        if action == ActionTP3.PLACE:
+        if action == TaskAction.PLACE:
             return (
                 object_state == GetAction.Request.O_CARRIED_TRANSFORMED
                 and location in self._starts
@@ -175,29 +175,29 @@ class ModeleMDPTaskPlanning:
 
     def transition(
         self,
-        etat: EtatTP3,
-        action: ActionTP3,
-    ) -> dict[EtatTP3, float]:
+        etat: TaskState,
+        action: TaskAction,
+    ) -> dict[TaskState, float]:
         """Retourne la distribution de transition ``P(s' | s, a)``."""
         if not self.est_action_valide(etat, action):
             return {etat: 1.0}
 
         location, object_state = etat
 
-        if action == ActionTP3.WAIT:
+        if action == TaskAction.WAIT:
             return {etat: 1.0}
 
-        if action == ActionTP3.PICK:
+        if action == TaskAction.PICK:
             return {
                 (location, GetAction.Request.O_CARRIED_UNTRANSFORMED): 1.0,
             }
 
-        if action == ActionTP3.TRANSFORM:
+        if action == TaskAction.TRANSFORM:
             return {
                 (location, GetAction.Request.O_CARRIED_TRANSFORMED): 1.0,
             }
 
-        if action == ActionTP3.PLACE:
+        if action == TaskAction.PLACE:
             return {
                 (location, GetAction.Request.O_START1): 0.5,
                 (location, GetAction.Request.O_START2): 0.5,
@@ -206,22 +206,22 @@ class ModeleMDPTaskPlanning:
         target = self.GOTO_ACTION_TO_LOCATION[action]
         return {(target, object_state): 1.0}
 
-    def recompense(self, etat: EtatTP3, action: ActionTP3) -> float:
+    def recompense(self, etat: TaskState, action: TaskAction) -> float:
         """Retourne la recompense immediate ``R(s, a)``."""
         score = -self._duree_action(etat, action)
         if not self.est_action_valide(etat, action):
             score -= self.invalid_action_penalty
         return score
 
-    def _duree_action(self, etat: EtatTP3, action: ActionTP3) -> float:
+    def _duree_action(self, etat: TaskState, action: TaskAction) -> float:
         """Calcule la duree attendue associee a une action."""
-        if action == ActionTP3.PICK:
+        if action == TaskAction.PICK:
             return self.durees.pick
-        if action == ActionTP3.PLACE:
+        if action == TaskAction.PLACE:
             return self.durees.place
-        if action == ActionTP3.TRANSFORM:
+        if action == TaskAction.TRANSFORM:
             return self.durees.transform
-        if action == ActionTP3.WAIT:
+        if action == TaskAction.WAIT:
             return self.durees.wait
 
         location, _ = etat
@@ -287,26 +287,26 @@ class ValueIterationSolver:
 
     def solve(
         self,
-    ) -> tuple[dict[EtatTP3, float], dict[EtatTP3, ActionTP3], int, float]:
+    ) -> tuple[dict[TaskState, float], dict[TaskState, TaskAction], int, float]:
         """Calcule ``V`` et ``pi`` et retourne des infos de convergence."""
-        values: dict[EtatTP3, float] = {
+        values: dict[TaskState, float] = {
             etat: 0.0 for etat in self.modele.etats
         }
-        policy: dict[EtatTP3, ActionTP3] = {
-            etat: ActionTP3.WAIT for etat in self.modele.etats
+        policy: dict[TaskState, TaskAction] = {
+            etat: TaskAction.WAIT for etat in self.modele.etats
         }
 
         delta = 0.0
         for iteration in range(1, self.max_iterations + 1):
             delta = 0.0
-            new_values: dict[EtatTP3, float] = {}
+            new_values: dict[TaskState, float] = {}
 
             for etat in self.modele.etats:
                 actions = self.modele.actions_disponibles(etat)
                 if not actions:
-                    actions = [ActionTP3.WAIT]
+                    actions = [TaskAction.WAIT]
 
-                meilleure_action = ActionTP3.WAIT
+                meilleure_action = TaskAction.WAIT
                 meilleure_valeur = -math.inf
 
                 for action in actions:
@@ -335,7 +335,7 @@ class ValueIterationSolver:
 
 
 class TaskPlannerMDP:
-    """Facade de haut niveau pour obtenir l'action optimale TP3."""
+    """Facade de haut niveau pour obtenir l'action optimale."""
 
     def __init__(
         self,
@@ -364,14 +364,14 @@ class TaskPlannerMDP:
         robot_location: int,
         object_state: int,
     ) -> bool:
-        """Indique si l'etat appartient au modele nominal TP3."""
+        """Indique si l'etat appartient au modele nominal."""
         etat = (robot_location, object_state)
         return self.modele.etat_est_supporte(etat)
 
     def action_est_supportee(self, action: int) -> bool:
-        """Indique si l'entier correspond a une action TP3 valide."""
+        """Indique si l'entier correspond a une action valide."""
         try:
-            ActionTP3(action)
+            TaskAction(action)
             return True
         except ValueError:
             return False
@@ -379,28 +379,28 @@ class TaskPlannerMDP:
     def compute_action(self, robot_location: int, object_state: int) -> int:
         """Retourne l'action optimale pour l'etat fourni."""
         if object_state == GetAction.Request.O_NO_OBJECT:
-            return int(ActionTP3.WAIT)
+            return int(TaskAction.WAIT)
 
         etat = (robot_location, object_state)
         if not self.modele.etat_est_supporte(etat):
-            return int(ActionTP3.WAIT)
+            return int(TaskAction.WAIT)
 
-        action = self.policy.get(etat, ActionTP3.WAIT)
-        if action != ActionTP3.WAIT:
+        action = self.policy.get(etat, TaskAction.WAIT)
+        if action != TaskAction.WAIT:
             return int(action)
 
         # Evite la politique triviale "attendre" quand une action metier
         # valide existe (cas classique d'un cout pur negatif en horizon infini).
         meilleure = self._meilleure_action_non_wait(etat)
         if meilleure is None:
-            return int(ActionTP3.WAIT)
+            return int(TaskAction.WAIT)
         return int(meilleure)
 
-    def _meilleure_action_non_wait(self, etat: EtatTP3) -> ActionTP3 | None:
+    def _meilleure_action_non_wait(self, etat: TaskState) -> TaskAction | None:
         actions = [
             action
             for action in self.modele.actions_disponibles(etat)
-            if action != ActionTP3.WAIT
+            if action != TaskAction.WAIT
         ]
         if not actions:
             return None
@@ -415,7 +415,7 @@ class TaskPlannerMDP:
 
         return meilleure_action
 
-    def _q_value(self, etat: EtatTP3, action: ActionTP3) -> float:
+    def _q_value(self, etat: TaskState, action: TaskAction) -> float:
         recompense = self.modele.recompense(etat, action)
         transitions = self.modele.transition(etat, action)
         return recompense + self.gamma * sum(

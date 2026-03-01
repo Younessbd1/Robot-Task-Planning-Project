@@ -50,8 +50,8 @@ class PathFollowingNode(Node):
         self.declare_parameter('front_sector_half_angle', 0.25)
         self.declare_parameter('scan_topic', '/controlled_robot/scan')
 
-        # On separe l'algorithme de controle dans une classe dediee pour
-        # isoler la logique metier ROS-independent et faciliter les tests.
+        # La logique de controle est isolee dans une classe dediee
+        # pour separer l'interface ROS de l'algorithmique.
         self.controller = PathFollowingController(
             v_max=float(self.get_parameter('v_max').value),
             w_max=float(self.get_parameter('w_max').value),

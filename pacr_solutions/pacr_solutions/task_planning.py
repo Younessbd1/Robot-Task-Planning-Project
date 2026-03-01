@@ -1,4 +1,4 @@
-"""Noeud ROS TP3 pour la planification de taches (service get_action)."""
+"""Noeud ROS de planification de taches (service get_action)."""
 
 from __future__ import annotations
 
@@ -8,17 +8,17 @@ import rclpy
 from rclpy.node import Node
 
 from pacr_solutions.task_planner import (
-    ActionTP3,
+    TaskAction,
     ParametresDuree,
     TaskPlannerMDP,
 )
 
 
 class TaskPlanningNode(Node):
-    """Noeud ROS exposant le service ``get_action`` pour TP3."""
+    """Noeud ROS exposant le service ``get_action``."""
 
     def __init__(self):
-        """Initialiser le noeud TP3 et exposer le service get_action."""
+        """Initialiser le noeud et exposer le service get_action."""
         super().__init__('task_planning')
 
         self.declare_parameter('service_name', 'get_action')
@@ -83,7 +83,7 @@ class TaskPlanningNode(Node):
         robot_location = int(request.controlled_robot_location)
         object_state = int(request.object_state)
 
-        # Scope TP3 limite: on ignore explicitement ces entrees.
+        # Champs conserves pour compatibilite d'interface.
         _ = request.controlled_robot_pose
         _ = request.concurrent_robot_pose
         _ = request.workshop_state
@@ -92,20 +92,20 @@ class TaskPlanningNode(Node):
 
         if object_state == GetAction.Request.O_NO_OBJECT:
             self.get_logger().warning(
-                '[TaskPlanning] object_state=O_NO_OBJECT recu: fallback WAIT.'
+                '[TaskPlanning] object_state=O_NO_OBJECT recu: repli WAIT.'
             )
         elif not self.planner.etat_est_supporte(robot_location, object_state):
             self.get_logger().warning(
                 '[TaskPlanning] etat hors modele '
                 f'(location={robot_location}, object={object_state}): WAIT.'
             )
-            action = int(ActionTP3.WAIT)
+            action = int(TaskAction.WAIT)
 
         if not self.planner.action_est_supportee(action):
             self.get_logger().warning(
-                f'[TaskPlanning] action inconnue ({action}): fallback WAIT.'
+                f'[TaskPlanning] action inconnue ({action}): repli WAIT.'
             )
-            action = int(ActionTP3.WAIT)
+            action = int(TaskAction.WAIT)
 
         response.action = action
         response.target_pose = Pose2D(x=0.0, y=0.0, theta=0.0)
@@ -113,7 +113,7 @@ class TaskPlanningNode(Node):
 
 
 def main(args=None):
-    """Lancer le noeud TP3."""
+    """Lancer le noeud."""
     rclpy.init(args=args)
     node = TaskPlanningNode()
     try:
