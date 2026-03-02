@@ -25,6 +25,7 @@ class PathPlanningNode(Node):
     """Noeud principal qui expose le service get_path."""
 
     def __init__(self):
+        """Initialise les interfaces ROS et le planificateur."""
         super().__init__('path_planning')
 
         # Parametres communs et selection du planificateur.

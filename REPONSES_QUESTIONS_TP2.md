@@ -16,8 +16,8 @@ Parametres implementes:
 
 ## Q3. Classe separee pour le controle ?
 Oui.
-- `path_following.py` contient l'interface ROS
-- `controller.py` contient la logique de suivi/evitement
+- [path_following.py](pacr_solutions/pacr_solutions/path_following.py) contient l'interface ROS
+- [controller.py](pacr_solutions/pacr_solutions/controller.py) contient la logique de suivi/evitement
 
 Ce decoupage rend le code plus lisible et plus testable.
 

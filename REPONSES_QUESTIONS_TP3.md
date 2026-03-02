@@ -40,6 +40,10 @@ Strategie calculee par Value Iteration:
 - resultat: `values` et `policy`
 
 ## Q7. Quelles classes ont ete implementees ?
+Classes reparties dans:
+- [task_planner.py](pacr_solutions/pacr_solutions/task_planner.py)
+- [task_planning.py](pacr_solutions/pacr_solutions/task_planning.py)
+
 Classes principales:
 - `TaskAction`
 - `ParametresDuree`

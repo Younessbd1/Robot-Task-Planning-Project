@@ -26,6 +26,7 @@ class TaskPlanningNode(Node):
         self.declare_parameter('epsilon', 1e-6)
         self.declare_parameter('max_iterations', 1000)
         self.declare_parameter('invalid_action_penalty', 100.0)
+        self.declare_parameter('completion_bonus', 120.0)
 
         self.declare_parameter('duration_pick', 5.0)
         self.declare_parameter('duration_place', 5.0)
@@ -56,6 +57,9 @@ class TaskPlanningNode(Node):
         invalid_action_penalty = float(
             self.get_parameter('invalid_action_penalty').value
         )
+        completion_bonus = float(
+            self.get_parameter('completion_bonus').value
+        )
 
         durees = ParametresDuree(
             pick=float(self.get_parameter('duration_pick').value),
@@ -72,6 +76,7 @@ class TaskPlanningNode(Node):
             max_iterations=max_iterations,
             invalid_action_penalty=invalid_action_penalty,
             durees=durees,
+            completion_bonus=completion_bonus,
         )
 
     def get_action_cb(
@@ -89,6 +94,11 @@ class TaskPlanningNode(Node):
         _ = request.workshop_state
 
         action = self.planner.compute_action(robot_location, object_state)
+
+        self.get_logger().info(
+            f'[TaskPlanning] get_action(location={robot_location}, '
+            f'object={object_state}) -> action={action}'
+        )
 
         if object_state == GetAction.Request.O_NO_OBJECT:
             self.get_logger().warning(

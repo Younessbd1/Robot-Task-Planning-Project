@@ -30,9 +30,9 @@ Etat minimal:
 ## Q6. Faut-il separer l'algorithme du noeud ROS ?
 Oui.
 Separation retenue:
-- interface ROS: `path_planning.py`
-- algorithmes: `astar.py`, `rrt_star.py`
-- fabrique: `planner.py`
+- interface ROS: [path_planning.py](pacr_solutions/pacr_solutions/path_planning.py)
+- algorithmes: [astar.py](pacr_solutions/pacr_solutions/astar.py), [rrt_star.py](pacr_solutions/pacr_solutions/rrt_star.py)
+- fabrique: [planner.py](pacr_solutions/pacr_solutions/planner.py)
 
 ## Conclusion
 La solution est propre et coherente:

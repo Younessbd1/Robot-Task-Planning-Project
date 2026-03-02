@@ -89,6 +89,7 @@ class ModeleMDPTaskPlanning:
         *,
         invalid_action_penalty: float,
         durees: ParametresDuree,
+        completion_bonus: float = 120.0,
     ):
         if invalid_action_penalty < 0.0:
             raise ValueError('invalid_action_penalty doit etre >= 0.')
@@ -102,6 +103,7 @@ class ModeleMDPTaskPlanning:
             raise ValueError('goto_overhead_s doit etre >= 0.')
 
         self.invalid_action_penalty = invalid_action_penalty
+        self.completion_bonus = completion_bonus
         self.durees = durees
 
         self._starts = {
@@ -211,6 +213,9 @@ class ModeleMDPTaskPlanning:
         score = -self._duree_action(etat, action)
         if not self.est_action_valide(etat, action):
             score -= self.invalid_action_penalty
+        # Bonus de completion quand on place un objet transforme a un depot
+        if action == TaskAction.PLACE and self.est_action_valide(etat, action):
+            score += self.completion_bonus
         return score
 
     def _duree_action(self, etat: TaskState, action: TaskAction) -> float:
@@ -233,7 +238,7 @@ class ModeleMDPTaskPlanning:
         )
 
     def _distance_locations(self, source: int, target: int) -> float:
-        """Distance euclidienne entre deux centroïdes logiques."""
+        """Distance euclidienne entre deux centroides logiques."""
         sx, sy = self.LOCATION_CENTROIDS[source]
         tx, ty = self.LOCATION_CENTROIDS[target]
         return math.hypot(tx - sx, ty - sy)
@@ -332,8 +337,6 @@ class ValueIterationSolver:
         return values, policy, self.max_iterations, delta
 
 
-
-
 class TaskPlannerMDP:
     """Facade de haut niveau pour obtenir l'action optimale."""
 
@@ -345,11 +348,13 @@ class TaskPlannerMDP:
         max_iterations: int,
         invalid_action_penalty: float,
         durees: ParametresDuree,
+        completion_bonus: float = 120.0,
     ):
         self.gamma = gamma
         self.modele = ModeleMDPTaskPlanning(
             invalid_action_penalty=invalid_action_penalty,
             durees=durees,
+            completion_bonus=completion_bonus,
         )
         solver = ValueIterationSolver(
             modele=self.modele,
@@ -386,39 +391,4 @@ class TaskPlannerMDP:
             return int(TaskAction.WAIT)
 
         action = self.policy.get(etat, TaskAction.WAIT)
-        if action != TaskAction.WAIT:
-            return int(action)
-
-        # Evite la politique triviale "attendre" quand une action metier
-        # valide existe (cas classique d'un cout pur negatif en horizon infini).
-        meilleure = self._meilleure_action_non_wait(etat)
-        if meilleure is None:
-            return int(TaskAction.WAIT)
-        return int(meilleure)
-
-    def _meilleure_action_non_wait(self, etat: TaskState) -> TaskAction | None:
-        actions = [
-            action
-            for action in self.modele.actions_disponibles(etat)
-            if action != TaskAction.WAIT
-        ]
-        if not actions:
-            return None
-
-        meilleure_action = actions[0]
-        meilleure_q = self._q_value(etat, meilleure_action)
-        for action in actions[1:]:
-            q_value = self._q_value(etat, action)
-            if q_value > meilleure_q:
-                meilleure_q = q_value
-                meilleure_action = action
-
-        return meilleure_action
-
-    def _q_value(self, etat: TaskState, action: TaskAction) -> float:
-        recompense = self.modele.recompense(etat, action)
-        transitions = self.modele.transition(etat, action)
-        return recompense + self.gamma * sum(
-            probabilite * self.values[etat_suivant]
-            for etat_suivant, probabilite in transitions.items()
-        )
+        return int(action)

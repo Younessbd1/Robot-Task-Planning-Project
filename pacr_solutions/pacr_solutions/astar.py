@@ -66,18 +66,25 @@ class GridAStarPlanner:
         self, grid_map: GridMap, start_cell: Cell, goal_cell: Cell
     ) -> Optional[Dict[Cell, Cell]]:
         """Exécute A* et renvoie la table `came_from` si un chemin existe."""
-        open_heap: List[Tuple[float, Cell]] = [(0.0, start_cell)]
+        start_h = self._heuristic(start_cell, goal_cell)
+        open_heap: List[Tuple[float, float, Cell]] = [
+            (start_h, 0.0, start_cell)
+        ]
         came_from: Dict[Cell, Cell] = {}
         g_score: Dict[Cell, float] = {start_cell: 0.0}
 
         while open_heap:
-            _, current = heapq.heappop(open_heap)
+            _, g_current, current = heapq.heappop(open_heap)
+            if g_current > g_score.get(current, math.inf):
+                # Ignore les entrées périmées générées avant une meilleure
+                # mise à jour de coût de ce même noeud.
+                continue
 
             if current == goal_cell:
                 return came_from
 
             for neighbor in self._neighbors(grid_map, current):
-                tentative_g = g_score[current] + neighbor.cost
+                tentative_g = g_current + neighbor.cost
                 old_g = g_score.get(neighbor.cell)
                 if old_g is not None and tentative_g >= old_g:
                     continue
@@ -85,7 +92,7 @@ class GridAStarPlanner:
                 came_from[neighbor.cell] = current
                 g_score[neighbor.cell] = tentative_g
                 f_score = tentative_g + self._heuristic(neighbor.cell, goal_cell)
-                heapq.heappush(open_heap, (f_score, neighbor.cell))
+                heapq.heappush(open_heap, (f_score, tentative_g, neighbor.cell))
 
         return None
 

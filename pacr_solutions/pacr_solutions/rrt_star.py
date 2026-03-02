@@ -1,4 +1,4 @@
-"""Implementation RRT* pour la planification de chemin sur grille d'occupation."""
+"""Implémentation RRT* pour la planification de chemin sur grille d'occupation."""
 
 from __future__ import annotations
 
@@ -34,6 +34,7 @@ class GridRRTStarPlanner:
         goal_sample_rate: float = 0.10,
         rng_seed: Optional[int] = None,
     ):
+        """Initialise les hyperparamètres de planification."""
         self.free_threshold = free_threshold
         self.step_size = max(1e-3, float(step_size))
         self.goal_tolerance = max(1e-3, float(goal_tolerance))
@@ -119,6 +120,7 @@ class GridRRTStarPlanner:
         return path
 
     def _sample_point(self, grid_map: GridMap, goal: Point) -> Point:
+        """Échantillonne un point libre, avec biais possible vers l'objectif."""
         if self._rng.random() < self.goal_sample_rate:
             return goal
         sampled = grid_map.sample_free(rng=self._rng, free_threshold=self.free_threshold)
@@ -126,9 +128,11 @@ class GridRRTStarPlanner:
 
     @staticmethod
     def _nearest_index(nodes: List[_TreeNode], query: Point) -> int:
+        """Renvoie l'indice du noeud le plus proche de `query`."""
         return min(range(len(nodes)), key=lambda idx: nodes[idx].point.dist(query))
 
     def _nearby_indices(self, nodes: List[_TreeNode], query: Point) -> List[int]:
+        """Renvoie les indices des noeuds dans le rayon de voisinage."""
         # Rayon fixe pour garder un comportement stable.
         return [
             idx
@@ -137,6 +141,7 @@ class GridRRTStarPlanner:
         ]
 
     def _steer(self, from_point: Point, to_point: Point) -> Point:
+        """Calcule un nouveau point à distance bornée vers `to_point`."""
         direction = to_point - from_point
         dist = direction.norm()
         if dist <= 1e-9:
@@ -151,6 +156,7 @@ class GridRRTStarPlanner:
         new_idx: int,
         nearby_indices: List[int],
     ) -> None:
+        """Tente un recâblage local pour diminuer les coûts de chemin."""
         new_node = nodes[new_idx]
         for idx in nearby_indices:
             if idx == new_node.parent_idx:
@@ -167,6 +173,7 @@ class GridRRTStarPlanner:
 
     @staticmethod
     def _propagate_costs(nodes: List[_TreeNode], root_idx: int) -> None:
+        """Propage les coûts après changement de parent d'un noeud."""
         stack = [root_idx]
         while stack:
             parent_idx = stack.pop()
@@ -180,14 +187,17 @@ class GridRRTStarPlanner:
     def _best_goal_connection(
         self, grid_map: GridMap, nodes: List[_TreeNode], goal: Point
     ) -> Optional[int]:
+        """Cherche le meilleur noeud relié au but par un segment sans collision.
+
+        Ce fallback est utilisé quand aucun noeud n'est entré explicitement dans
+        la zone `goal_tolerance`. On autorise alors toute connexion directe au
+        but, sans contrainte de distance arbitraire.
+        """
         best_idx: Optional[int] = None
         best_cost = float('inf')
-        max_goal_dist = max(self.goal_tolerance, self.step_size)
 
         for idx, node in enumerate(nodes):
             dist = node.point.dist(goal)
-            if dist > max_goal_dist:
-                continue
             if not self._edge_free(grid_map, node.point, goal):
                 continue
             total_cost = node.cost + dist
@@ -200,6 +210,7 @@ class GridRRTStarPlanner:
     def _reconstruct_path(
         nodes: List[_TreeNode], goal_parent_idx: int, goal: Point
     ) -> List[Point]:
+        """Reconstruit le chemin depuis le parent du but jusqu'à la racine."""
         points = [Point(goal.x, goal.y)]
         current: Optional[int] = goal_parent_idx
 
@@ -212,10 +223,12 @@ class GridRRTStarPlanner:
         return points
 
     def _is_free_point(self, grid_map: GridMap, point: Point) -> bool:
+        """Vérifie qu'un point est dans la carte et sous le seuil d'occupation."""
         try:
             return int(grid_map.get(point)) < self.free_threshold
         except Exception:
             return False
 
     def _edge_free(self, grid_map: GridMap, p1: Point, p2: Point) -> bool:
+        """Teste la collision le long du segment `p1 -> p2`."""
         return grid_map.coll_free(p1, p2, free_threshold=self.free_threshold)

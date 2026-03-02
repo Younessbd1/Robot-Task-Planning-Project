@@ -13,7 +13,7 @@ from pacr_solutions.rrt_star import GridRRTStarPlanner
 
 
 class PlannerProtocol(Protocol):
-    """Protocole minimal partage par les planificateurs."""
+    """Protocole minimal partagé par les planificateurs."""
 
     def plan(self, grid_map: GridMap, start: Point, goal: Point) -> list[Point]:
         """Calcule un chemin ou renvoie une liste vide."""
@@ -21,7 +21,7 @@ class PlannerProtocol(Protocol):
 
 @dataclass(frozen=True)
 class PlannerFactoryResult:
-    """Resultat de creation de planificateur."""
+    """Résultat de création de planificateur."""
 
     planner_name: str
     planner: PlannerProtocol
@@ -39,7 +39,7 @@ def create_planner(
     rrt_goal_sample_rate: float = 0.10,
     rrt_rng_seed: int = -1,
 ) -> PlannerFactoryResult:
-    """Cree le planificateur selon le type demande."""
+    """Crée le planificateur selon le type demandé."""
     normalized = planner_type.strip().lower()
 
     if normalized == 'astar':
