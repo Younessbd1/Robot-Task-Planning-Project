@@ -43,6 +43,9 @@ class PathFollowingController:
         escape_clearance_hysteresis: float,
         escape_side_balance_tolerance: float,
         reverse_speed: float,
+        deadlock_cycle_threshold: int,
+        deadlock_speed_epsilon: float,
+        deadlock_reverse_steps: int,
     ):
         self.v_max = v_max
         self.w_max = w_max
@@ -65,10 +68,15 @@ class PathFollowingController:
         self.escape_clearance_hysteresis = max(0.0, escape_clearance_hysteresis)
         self.escape_side_balance_tolerance = max(0.0, escape_side_balance_tolerance)
         self.reverse_speed = max(0.0, reverse_speed)
+        self.deadlock_cycle_threshold = max(1, int(deadlock_cycle_threshold))
+        self.deadlock_speed_epsilon = max(1e-4, deadlock_speed_epsilon)
+        self.deadlock_reverse_steps = max(1, int(deadlock_reverse_steps))
         self._path_signature: Optional[tuple] = None
         self._progress_idx = 0
         self._escape_turn_sign = 0.0
         self._escape_steps_remaining = 0
+        self._blocked_cycles = 0
+        self._forced_reverse_steps_remaining = 0
 
     def compute_command(
         self,
@@ -111,7 +119,9 @@ class PathFollowingController:
             v_cmd = 0.0
 
         if obstacle_info is not None:
-            v_cmd, w_cmd = self._avoid_obstacles(v_cmd, w_cmd, obstacle_info)
+            v_cmd, w_cmd = self._avoid_obstacles(
+                v_cmd, w_cmd, obstacle_info, current_velocity
+            )
 
         v_cmd = self._clamp(v_cmd, -self.v_max, self.v_max)
         w_cmd = self._clamp(w_cmd, -self.w_max, self.w_max)
@@ -160,7 +170,11 @@ class PathFollowingController:
         return path[target_idx], target_idx
 
     def _avoid_obstacles(
-        self, v_cmd: float, w_cmd: float, obstacle_info: ObstacleInfo
+        self,
+        v_cmd: float,
+        w_cmd: float,
+        obstacle_info: ObstacleInfo,
+        current_velocity: Optional[Velocity2D],
     ) -> tuple[float, float]:
         front = obstacle_info.front_min
         left = obstacle_info.left_min
@@ -168,6 +182,15 @@ class PathFollowingController:
 
         if front > self.obstacle_stop_distance + self.escape_clearance_hysteresis:
             self._reset_escape_state()
+
+        self._update_deadlock_state(front, current_velocity)
+
+        if self._forced_reverse_steps_remaining > 0:
+            turn_sign = self._choose_escape_turn_sign(left, right, w_cmd)
+            self._escape_turn_sign = turn_sign
+            self._forced_reverse_steps_remaining -= 1
+            turn_scale = self._clamp(0.9 * self.obstacle_turn_gain, 0.5, 1.0)
+            return -self.reverse_speed, turn_sign * turn_scale * self.w_max
 
         if front <= self.obstacle_emergency_distance:
             turn_sign = self._choose_escape_turn_sign(left, right, w_cmd)
@@ -231,6 +254,25 @@ class PathFollowingController:
     def _reset_escape_state(self) -> None:
         self._escape_turn_sign = 0.0
         self._escape_steps_remaining = 0
+        self._blocked_cycles = 0
+        self._forced_reverse_steps_remaining = 0
+
+    def _update_deadlock_state(
+        self, front: float, current_velocity: Optional[Velocity2D]
+    ) -> None:
+        if front > self.obstacle_stop_distance:
+            self._blocked_cycles = 0
+            return
+        if current_velocity is None:
+            return
+        low_speed = abs(float(current_velocity.linear)) <= self.deadlock_speed_epsilon
+        if low_speed:
+            self._blocked_cycles += 1
+        else:
+            self._blocked_cycles = 0
+        if self._blocked_cycles >= self.deadlock_cycle_threshold:
+            self._forced_reverse_steps_remaining = self.deadlock_reverse_steps
+            self._blocked_cycles = 0
 
     @staticmethod
     def _clamp(value: float, low: float, high: float) -> float:

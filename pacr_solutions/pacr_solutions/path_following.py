@@ -36,18 +36,21 @@ class PathFollowingNode(Node):
         self.declare_parameter('forward_angle_threshold', 0.5)
         self.declare_parameter('kp_v', 0.8)
         self.declare_parameter('kp_w', 1.8)
-        self.declare_parameter('obstacle_stop_distance', 0.45)
-        self.declare_parameter('obstacle_slow_distance', 0.9)
-        self.declare_parameter('obstacle_turn_gain', 1.5)
-        self.declare_parameter('obstacle_emergency_distance', 0.25)
-        self.declare_parameter('reverse_speed', 0.10)
-        self.declare_parameter('escape_turn_hold_steps', 8)
+        self.declare_parameter('obstacle_stop_distance', 0.55)
+        self.declare_parameter('obstacle_slow_distance', 1.1)
+        self.declare_parameter('obstacle_turn_gain', 2.0)
+        self.declare_parameter('obstacle_emergency_distance', 0.35)
+        self.declare_parameter('reverse_speed', 0.18)
+        self.declare_parameter('escape_turn_hold_steps', 12)
         self.declare_parameter('escape_clearance_hysteresis', 0.06)
         self.declare_parameter('escape_side_balance_tolerance', 0.12)
+        self.declare_parameter('deadlock_cycle_threshold', 6)
+        self.declare_parameter('deadlock_speed_epsilon', 0.03)
+        self.declare_parameter('deadlock_reverse_steps', 16)
         self.declare_parameter('max_linear_accel', 0.8)
         self.declare_parameter('max_angular_accel', 2.5)
         self.declare_parameter('control_frequency', 10.0)
-        self.declare_parameter('front_sector_half_angle', 0.25)
+        self.declare_parameter('front_sector_half_angle', 0.40)
         self.declare_parameter('scan_topic', '/controlled_robot/scan')
 
         # La logique de controle est isolee dans une classe dediee
@@ -87,6 +90,15 @@ class PathFollowingNode(Node):
                 self.get_parameter('escape_side_balance_tolerance').value
             ),
             reverse_speed=float(self.get_parameter('reverse_speed').value),
+            deadlock_cycle_threshold=int(
+                self.get_parameter('deadlock_cycle_threshold').value
+            ),
+            deadlock_speed_epsilon=float(
+                self.get_parameter('deadlock_speed_epsilon').value
+            ),
+            deadlock_reverse_steps=int(
+                self.get_parameter('deadlock_reverse_steps').value
+            ),
         )
 
         self.last_scan: Optional[LaserScan] = None
@@ -134,8 +146,13 @@ class PathFollowingNode(Node):
         for i, r in enumerate(scan.ranges):
             if not math.isfinite(r):
                 continue
-            if r < scan.range_min or r > scan.range_max:
+            if r > scan.range_max:
                 continue
+            # Mesure sous range_min = obstacle tres proche.
+            # On la garde au lieu de l'ignorer pour eviter les contacts
+            # ou glissements non detectes en face-a-face.
+            if r < scan.range_min:
+                r = max(0.0, float(scan.range_min))
             angle = scan.angle_min + i * scan.angle_increment
             finite_ranges.append((angle, r))
 

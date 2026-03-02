@@ -5,6 +5,16 @@
     <arg name="control_frequency" default="10.0" description="control frequency"/>
     <arg name="v_max" default="0.5" description="maximum linear velocity"/>
     <arg name="w_max" default="1.0" description="maximum angular velocity"/>
+    <arg name="obstacle_slow_distance" default="1.1" description="slowdown distance for frontal obstacle"/>
+    <arg name="obstacle_stop_distance" default="0.55" description="stop distance for frontal obstacle"/>
+    <arg name="obstacle_emergency_distance" default="0.35" description="emergency reverse distance"/>
+    <arg name="front_sector_half_angle" default="0.40" description="half-angle of frontal scan sector"/>
+    <arg name="obstacle_turn_gain" default="2.0" description="turn gain during avoidance"/>
+    <arg name="reverse_speed" default="0.18" description="reverse speed for emergency escape"/>
+    <arg name="escape_turn_hold_steps" default="12" description="number of cycles to keep an escape turn"/>
+    <arg name="deadlock_cycle_threshold" default="6" description="cycles blocked before forced escape"/>
+    <arg name="deadlock_speed_epsilon" default="0.03" description="linear speed threshold to detect blocked robot"/>
+    <arg name="deadlock_reverse_steps" default="16" description="forced reverse cycles during deadlock recovery"/>
     <arg name="planner_type" default="astar" description="path planner: astar or rrt_star"/>
 
     <!-- Simulation, RViz et client de test -->
@@ -23,7 +33,18 @@
 
     <!-- Service get_cmd -->
     <node pkg="pacr_solutions" exec="path_following" output="screen">
+        <param name="control_frequency" value="$(var control_frequency)"/>
         <param name="v_max" value="$(var v_max)"/>
         <param name="w_max" value="$(var w_max)"/>
+        <param name="obstacle_slow_distance" value="$(var obstacle_slow_distance)"/>
+        <param name="obstacle_stop_distance" value="$(var obstacle_stop_distance)"/>
+        <param name="obstacle_emergency_distance" value="$(var obstacle_emergency_distance)"/>
+        <param name="front_sector_half_angle" value="$(var front_sector_half_angle)"/>
+        <param name="obstacle_turn_gain" value="$(var obstacle_turn_gain)"/>
+        <param name="reverse_speed" value="$(var reverse_speed)"/>
+        <param name="escape_turn_hold_steps" value="$(var escape_turn_hold_steps)"/>
+        <param name="deadlock_cycle_threshold" value="$(var deadlock_cycle_threshold)"/>
+        <param name="deadlock_speed_epsilon" value="$(var deadlock_speed_epsilon)"/>
+        <param name="deadlock_reverse_steps" value="$(var deadlock_reverse_steps)"/>
     </node>
 </launch>
