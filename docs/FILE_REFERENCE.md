@@ -1,33 +1,33 @@
-# Reference des fichiers
+# Référence des fichiers
 
 ## Planification globale (`get_path`)
 
-- `pacr_solutions/pacr_solutions/path_planning.py` : noeud ROS `get_path`
-- `pacr_solutions/pacr_solutions/astar.py` : planificateur A*
-- `pacr_solutions/pacr_solutions/rrt_star.py` : planificateur RRT*
-- `pacr_solutions/pacr_solutions/planner.py` : fabrique de planificateur
-- `pacr_solutions/launch/test_path_planning.launch.xml` : scenario de test get_path
+- `pacr_solutions/pacr_solutions/path_planning.py` : nœud ROS du service `get_path`
+- `pacr_solutions/pacr_solutions/astar.py` : implémentation A*
+- `pacr_solutions/pacr_solutions/rrt_star.py` : implémentation RRT*
+- `pacr_solutions/pacr_solutions/planner.py` : sélection du planificateur (`astar` / `rrt_star`)
+- `pacr_solutions/launch/test_path_planning.launch.xml` : lancement de test TP1
 
 ## Suivi local (`get_cmd`)
 
-- `pacr_solutions/pacr_solutions/path_following.py` : noeud ROS `get_cmd`
-- `pacr_solutions/pacr_solutions/controller.py` : controle local + evitement
-- `pacr_solutions/launch/test_goto.launch.xml` : scenario de navigation locale
+- `pacr_solutions/pacr_solutions/path_following.py` : nœud ROS du service `get_cmd`
+- `pacr_solutions/pacr_solutions/controller.py` : loi de contrôle locale et évitement
+- `pacr_solutions/launch/test_goto.launch.xml` : lancement de test TP2
 
-## Decision de taches (`get_action`)
+## Planification de tâches (`get_action`)
 
-- `pacr_solutions/pacr_solutions/task_planning.py` : noeud ROS `get_action`
-- `pacr_solutions/pacr_solutions/task_planner.py` : MDP + VI
-- `pacr_solutions/test/test_task_planner.py` : tests unitaires du planificateur de taches
-- `pacr_solutions/launch/test_task_planning.launch.xml` : scenario complet de la chaine decision/navigation
+- `pacr_solutions/pacr_solutions/task_planning.py` : nœud ROS du service `get_action`
+- `pacr_solutions/pacr_solutions/task_planner.py` : modèle MDP et Value Iteration
+- `pacr_solutions/test/test_task_planner.py` : tests unitaires TP3
+- `pacr_solutions/launch/test_task_planning.launch.xml` : lancement de la chaîne complète
 
-## Packaging
+## Packaging ROS
 
-- `pacr_solutions/package.xml` : dependances ROS
-- `pacr_solutions/setup.py` : entry points Python
-- `pacr_solutions/setup.cfg` : config outillage
+- `pacr_solutions/package.xml` : dépendances ROS
+- `pacr_solutions/setup.py` : entrées exécutables Python
+- `pacr_solutions/setup.cfg` : configuration d'installation
 
-## Fichiers de reponses aux questions
+## Réponses aux questions
 
 - `REPONSES_QUESTIONS_TP1.md`
 - `REPONSES_QUESTIONS_TP2.md`

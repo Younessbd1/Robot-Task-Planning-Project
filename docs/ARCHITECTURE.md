@@ -1,30 +1,31 @@
 # Architecture
 
-## Vue generale
+## Vue d'ensemble
 
-L'architecture du projet est organisee en couches:
+L'architecture suit la décomposition demandée dans le projet PACR :
 
-1. **Task Planning** (`get_action`)
-2. **Path Planning** (`get_path`)
-3. **Path Following / Obstacle Avoidance** (`get_cmd`)
-4. **Executive** (dans `pacr_simulation`) qui orchestre les appels
+1. planification de tâches : service `get_action`,
+2. planification de chemin : service `get_path`,
+3. suivi de chemin et évitement local : service `get_cmd`,
+4. orchestration : nœud `executive` (package `pacr_simulation`).
 
-## Flux fonctionnel
+## Enchaînement d'exécution
 
-1. `executive` appelle `get_action`
-2. si action = `GOTO_*`, `executive` appelle `get_path`
-3. `executive` boucle sur `get_cmd` jusqu'a `finished=True`
-4. si action metier (`PICK`, `TRANSFORM`, `PLACE`, `WAIT`), `executive` appelle `task_simulation`
+1. `executive` appelle `get_action`.
+2. Si l'action retournée est un `GOTO_*`, `executive` appelle `get_path`.
+3. Tant que le déplacement n'est pas terminé, `executive` appelle `get_cmd`.
+4. Pour les actions métier (`PICK`, `TRANSFORM`, `PLACE`, `WAIT`), `executive` appelle `start_activity` côté simulation.
 
-## Separation du code
+## Répartition du code
 
-- Interface ROS dans les noeuds:
-  - `path_planning.py`
-  - `path_following.py`
-  - `task_planning.py`
-- Logique metier isolee:
-  - planification globale: `astar.py`, `rrt_star.py`, `planner.py`
-  - controle local: `controller.py`
-  - MDP: `task_planner.py`
+Couche ROS :
+- `path_planning.py`
+- `path_following.py`
+- `task_planning.py`
 
-Cette separation rend le code plus lisible et plus simple a faire evoluer.
+Couche algorithmique :
+- planification globale : `astar.py`, `rrt_star.py`, `planner.py`
+- contrôle local : `controller.py`
+- décision MDP : `task_planner.py`
+
+Cette séparation limite le couplage entre ROS et les algorithmes et facilite les tests unitaires.

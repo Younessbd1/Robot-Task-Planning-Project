@@ -1,30 +1,30 @@
-# Noeuds, Topics, Services
+# Nœuds, topics et services
 
-## Noeuds `pacr_solutions`
+## Nœuds du package `pacr_solutions`
 
 ### `path_planning`
-- Service: `get_path` (`pacr_interfaces/srv/GetPath`)
-- Souscription: `costmap` (`nav_msgs/msg/OccupancyGrid`)
-- Publication: aucune
+- service fourni : `get_path` (`pacr_interfaces/srv/GetPath`)
+- souscription : `costmap` (`nav_msgs/msg/OccupancyGrid`)
+- publication : aucune
 
 ### `path_following`
-- Service: `get_cmd` (`pacr_interfaces/srv/GetCmd`)
-- Souscription: `/controlled_robot/scan` (`sensor_msgs/msg/LaserScan`)
-- Publication: aucune
+- service fourni : `get_cmd` (`pacr_interfaces/srv/GetCmd`)
+- souscription : `/controlled_robot/scan` (`sensor_msgs/msg/LaserScan`)
+- publication : aucune
 
 ### `task_planning`
-- Service: `get_action` (`pacr_interfaces/srv/GetAction`)
-- Souscription: aucune
-- Publication: aucune
+- service fourni : `get_action` (`pacr_interfaces/srv/GetAction`)
+- souscription : aucune
+- publication : aucune
 
-## Noeuds externes importants (`pacr_simulation`)
+## Nœuds externes importants (`pacr_simulation`)
 
-- `executive`: appelle les 3 services
-- `task_simulation`: simule les activites metier
-- `grid_map_pub`: publie `map` et `costmap`
-- `touring_controller`: comportement du robot concurrent
+- `executive` : orchestre les appels `get_action`, `get_path`, `get_cmd`
+- `task_simulation` : gère l'état logique et le service `start_activity`
+- `grid_map_pub` : publie `map` et `costmap`
+- `touring_controller` : pilote le robot concurrent
 
-## Topics utiles pour debug
+## Topics utiles pour le diagnostic
 
 - `/costmap`
 - `/controlled_robot/scan`
