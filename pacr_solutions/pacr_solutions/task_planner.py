@@ -89,7 +89,7 @@ class ModeleMDPTaskPlanning:
         *,
         invalid_action_penalty: float,
         durees: ParametresDuree,
-        completion_bonus: float = 120.0,
+        completion_bonus: float = 220.0,
     ):
         if invalid_action_penalty < 0.0:
             raise ValueError('invalid_action_penalty doit etre >= 0.')
@@ -348,7 +348,7 @@ class TaskPlannerMDP:
         max_iterations: int,
         invalid_action_penalty: float,
         durees: ParametresDuree,
-        completion_bonus: float = 120.0,
+        completion_bonus: float = 220.0,
     ):
         self.gamma = gamma
         self.modele = ModeleMDPTaskPlanning(

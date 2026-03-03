@@ -23,6 +23,7 @@
 
     <!-- Service get_cmd -->
     <node pkg="pacr_solutions" exec="path_following" output="screen">
+        <param name="control_frequency" value="$(var control_frequency)"/>
         <param name="v_max" value="$(var v_max)"/>
         <param name="w_max" value="$(var w_max)"/>
     </node>

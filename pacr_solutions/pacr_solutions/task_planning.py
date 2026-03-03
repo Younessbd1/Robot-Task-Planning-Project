@@ -26,7 +26,7 @@ class TaskPlanningNode(Node):
         self.declare_parameter('epsilon', 1e-6)
         self.declare_parameter('max_iterations', 1000)
         self.declare_parameter('invalid_action_penalty', 100.0)
-        self.declare_parameter('completion_bonus', 120.0)
+        self.declare_parameter('completion_bonus', 220.0)
 
         self.declare_parameter('duration_pick', 5.0)
         self.declare_parameter('duration_place', 5.0)
